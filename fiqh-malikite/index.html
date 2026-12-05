@@ -28,6 +28,7 @@ input,textarea,select{font:16px 'Hanken Grotesk',system-ui,sans-serif;color:var(
 [hidden]{display:none!important}
 .wrap{max-width:760px;margin:0 auto;padding:0 max(18px,env(safe-area-inset-left))}
 /* ---------- Accueil ---------- */
+.stgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stgrid .stat b{font-size:22px}
 .cover{background:var(--green);color:var(--on);padding:calc(22px + env(safe-area-inset-top)) 0 70px;position:relative;overflow:hidden}
 .cover::after{content:"";position:absolute;inset:auto 0 0 0;height:6px;background:repeating-linear-gradient(90deg,var(--gold) 0 18px,transparent 18px 26px);opacity:.75}
 .cover svg.orn{position:absolute;right:-60px;top:-40px;width:300px;height:300px;opacity:.13}
@@ -276,7 +277,7 @@ function home(){view='home';applyPrefs();stopTts();document.body.classList.remov
  <div class="stat"><b>${tm}${g?' / '+g:''} min</b><span>${g?'objectif du jour':'lues aujourd\'hui'}</span><div class="bar"><i style="width:${g?Math.min(100,tm/g*100):0}%"></i></div></div>
  <div class="stat"><b>${st} j</b><span>série de lecture</span></div></div>
  ${needBackup()?`<div class="stat" style="margin-top:12px;display:flex;gap:12px;align-items:center;border-color:var(--gold)"><span style="flex:1;font-size:14px;color:var(--ink)">${S.lastBackup?'Dernière sauvegarde il y a '+Math.round((now()-S.lastBackup)/864e5)+' jours.':'Votre lecture n\'est enregistrée que sur cet appareil.'} Sauvegardez-la en un geste.</span><button class="btn small" id="bkn">${ic('down')} Sauvegarder</button></div>`:''}
- <div class="tabs" role="tablist">${[['cours','Cours'],['bm','Marque-pages'],['notes','Surlignages'],['fiches','Fiches'],['gloss','Glossaire'],['opts','Réglages']].map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${l}</button>`).join('')}</div>
+ <div class="tabs" role="tablist">${[['cours','Cours'],['bm','Marque-pages'],['notes','Surlignages'],['fiches','Fiches'],['stats','Stats'],['gloss','Glossaire'],['opts','Réglages']].map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${l}</button>`).join('')}</div>
  <div class="search">${ic('search')}<input id="q" type="search" placeholder="Rechercher dans le cours…" autocomplete="off"></div>
  <div id="pane"></div>
  <div class="foot"><span id="syncst" class="sync${cloud?' on':''}"><i></i>${cloud?'Synchronisé entre vos appareils':'Enregistré sur cet appareil'}</span></div></div>`;
@@ -297,8 +298,31 @@ function pane(){const el=$('#pane');if(!el)return;
  else if(tab==='fiches'){const due=C().map((c,i)=>c.cards.filter((q,j)=>isDue(i,j)).length),tot=C().reduce((a,c)=>a+c.cards.length,0),known=Object.values(S.cards).filter(v=>v.b>=3).length;
   el.innerHTML=`<div class="stat" style="margin:6px 0 12px"><b>${known} / ${tot}</b><span>fiches bien connues · ${due.reduce((a,b)=>a+b,0)} à revoir aujourd'hui</span></div><button class="btn" id="all" style="width:100%;margin-bottom:10px">${ic('cards')} Réviser les fiches du jour</button><ul class="list">`+C().map((c,i)=>`<li><button class="row" data-f="${i}"><span class="n">${i+1}</span><span><h3>${esc(c.title)} · ${esc(firstHead(i))}</h3><p>${c.cards.length} fiches${due[i]?' · '+due[i]+' à revoir':' · à jour'}</p></span><span class="pc">${ic('next')}</span></button></li>`).join('')+'</ul>';
   $('#all').onclick=()=>review(-1);$$('[data-f]',el).forEach(b=>b.onclick=()=>review(+b.dataset.f))}
+ else if(tab==='stats'){statsPane(el)}
  else if(tab==='gloss'){el.innerHTML=D.glossary.map((g,i)=>`<div class="gl-item"><h3>${esc(g[0])}<span lang="ar" dir="rtl">${esc(g[1])}</span></h3><p>${esc(g[2])}</p></div>`).join('')}
  else if(tab==='opts'){el.innerHTML=optsHtml(true);wireOpts(el)}}
+function statsPane(el){const N=stP,ds=[];for(let i=N-1;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);ds.push(d.toISOString().slice(0,10))}
+ const tz=k=>{const v=S.time[k];if(v!=null)return v;return 0};
+ const loc=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+ const days=[];for(let i=N-1;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(loc(d))}
+ const key=days.some(k=>S.time[k]!=null)||!ds.some(k=>S.time[k]!=null)?days:ds;
+ const mins=key.map(k=>Math.round(tz(k)/60)),tot=mins.reduce((a,b)=>a+b,0),act=mins.filter(Boolean).length,all=Math.round(Object.values(S.time).reduce((a,b)=>a+b,0)/60);
+ const cn={lu:C().filter((c,i)=>pct(i)>=98).length},cards=C().reduce((a,c)=>a+c.cards.length,0),known=Object.values(S.cards).filter(v=>v.b>=3).length,seen=Object.keys(S.cards).length;
+ const mx=Math.max(S.prefs.goal||0,...mins,1),W=340,H=120,n=mins.length,bw=Math.max(3,Math.floor((W-4)/n)-2),ev=N<=7?1:N<=30?7:30;
+ let bars=`<line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="var(--line)"/>`;
+ if(S.prefs.goal){const gy=H-S.prefs.goal/mx*(H-6);bars+=`<line x1="0" y1="${gy.toFixed(1)}" x2="${W}" y2="${gy.toFixed(1)}" stroke="var(--gold)" stroke-dasharray="4 4"/>`}
+ mins.forEach((v,i)=>{const x=2+i*(W-4)/n,bh=Math.max(v?2:0,Math.round(v/mx*(H-6)));const d=new Date(key[i]+'T12:00');const lb=d.getDate()+'/'+(d.getMonth()+1);
+  bars+=`<rect x="${x.toFixed(1)}" y="${H-bh}" width="${bw}" height="${bh}" rx="2" fill="${S.prefs.goal&&v>=S.prefs.goal?'var(--gold2)':'var(--green2)'}"><title>${lb} : ${v} min</title></rect>`;
+  if((n-1-i)%ev===0)bars+=`<text x="${(x+bw/2).toFixed(1)}" y="${H+14}" text-anchor="middle" font-size="10" fill="var(--mute)">${lb}</text>`});
+ el.innerHTML=`<div class="seg" style="margin:8px 0 12px">${[[7,'7 jours'],[30,'30 jours'],[90,'3 mois']].map(([v,l])=>`<button data-sp="${v}" aria-pressed="${N===v}">${l}</button>`).join('')}</div>
+ <div class="stgrid"><div class="stat"><b>${Math.floor(tot/60)?Math.floor(tot/60)+' h '+tot%60:tot} min</b><span>de lecture sur la période</span></div><div class="stat"><b>${act} j</b><span>jours de lecture sur ${N}</span></div>
+ <div class="stat"><b>${cn.lu} / ${C().length}</b><span>cours terminés</span></div><div class="stat"><b>${totalPct()}%</b><span>du livre lu</span></div>
+ <div class="stat"><b>${known} / ${cards}</b><span>fiches bien connues · ${seen} déjà vues</span></div><div class="stat"><b>${streak()} j</b><span>série en cours · ${Math.floor(all/60)} h ${all%60} min en tout</span></div></div>
+ <div class="item" style="margin-top:12px"><div class="src">Minutes de lecture par jour${S.prefs.goal?' · pointillés : objectif de '+S.prefs.goal+' min':''}</div><svg viewBox="0 0 ${W} ${H+18}" width="100%" role="img" aria-label="Minutes de lecture par jour">${bars}</svg></div>
+ <div class="item"><div class="src">Avancement par cours</div>${C().map((c,i)=>`<div style="display:flex;align-items:center;gap:10px;margin:8px 0"><span style="flex:0 0 auto;min-width:64px;font-size:14px">${esc(c.title)}</span><div class="bar" style="flex:1;margin:0"><i style="width:${pct(i)}%"></i></div><b style="font-size:14px;min-width:40px;text-align:right">${pct(i)}%</b></div>`).join('')}</div>
+ <p class="empty" style="padding:6px 0 20px">Calculé sur cet appareil à partir de votre temps de lecture réel (le compteur ne tourne que lorsque vous lisez ou écoutez).</p>`;
+ $$('[data-sp]',el).forEach(b=>b.onclick=()=>{stP=+b.dataset.sp;statsPane(el)})}
+let stP=30;
 function firstHead(i){if(C()[i].name)return C()[i].name;const h=C()[i].blocks.find(b=>b.t==='h2'||b.t==='h3');return h?head(h.h).slice(0,48):''}
 function blkText(c,b){const x=C()[c].blocks[b];return x.h?plain(x.h):x.t==='fig'?'(figure)':'(passage en arabe)'}
 function wireGo(el){$$('[data-go]',el).forEach(b=>b.onclick=()=>{const[c,k]=b.dataset.go.split(':').map(Number);openCourse(c,k,true)})}
