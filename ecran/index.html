@@ -51,6 +51,7 @@ input[type=checkbox]{width:24px;height:24px;vertical-align:middle;margin-right:1
 <div class="ligne">Changer de photo toutes les<select id="duree"><option value="15">15 secondes</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="1800">30 minutes</option></select></div>
 <div class="ligne"><label><input type="checkbox" id="optnuit">Assombrir l’écran de 22 h à 7 h</label></div>
 <div class="ligne"><button id="fermer">Retour à l’écran</button> <button id="vider">Retirer toutes les photos</button></div>
+<p style="font-size:15px;opacity:.7">Version 2</p>
 </div>
 <script>
 (function(){
@@ -112,16 +113,47 @@ var m0=lire('meteo',null);if(m0)afficher(m0);meteo();setInterval(meteo,900000);
 /* Photos, gardées dans l'appareil */
 var db=null,ids=[],paquet=[],actuel=null,haut=false,minuteur=null,jeton=0;
 function etat(t){$('etat').textContent=t||(ids.length?ids.length+(ids.length>1?' photos enregistrées.':' photo enregistrée.'):'Aucune photo pour l’instant.');}
-function erreurBase(){etat('Cet appareil refuse d’enregistrer les photos. Si la navigation privée est active, désactivez-la.');}
-function magasin(m){return db.transaction('photos',m).objectStore('photos');}
-try{
- var r=window.indexedDB.open('ecran-maison',1);
- r.onupgradeneeded=function(){r.result.createObjectStore('photos',{keyPath:'id'});};
- r.onerror=erreurBase;
- r.onsuccess=function(){db=r.result;var c=magasin('readonly').openCursor();
-  c.onsuccess=function(){var k=c.result;if(k){ids.push(k.key);k['continue']();}else{etat();suivante();}};
-  c.onerror=erreurBase;};
-}catch(e){erreurBase();}
+function erreurBase(e){etat('Cet appareil refuse d’enregistrer les photos'+(e?' ('+e+')':'')+'. Si la navigation privée est active, désactivez-la.');}
+/* Les anciens Safari enregistrent mal dans IndexedDB : on y utilise WebSQL */
+function baseSQL(ok,ko){
+ var b=null,t=[45,4],i,err='';
+ if(!window.openDatabase){ko('SQL absent');return;}
+ for(i=0;i<t.length&&!b;i++)try{b=window.openDatabase('ecranmaison','1','Photos',t[i]*1048576);}catch(e){err=e.name||'SQL';}
+ if(!b){ko(err);return;}
+ function q(sql,a,bien,mal){
+  var res=null;
+  b.transaction(function(x){x.executeSql(sql,a,function(y,rs){res=rs;});},function(e){mal('SQL '+e.code);},function(){bien(res);});
+ }
+ var o={
+  put:function(id,d,bien,mal){q('INSERT INTO photos(id,data) VALUES(?,?)',[id,d],bien,mal);},
+  get:function(id,bien,mal){q('SELECT data FROM photos WHERE id=?',[id],function(rs){bien(rs.rows.length?rs.rows.item(0).data:null);},mal);},
+  vide:function(bien){q('DELETE FROM photos',[],bien,erreurBase);}
+ };
+ q('CREATE TABLE IF NOT EXISTS photos(id TEXT PRIMARY KEY,data TEXT)',[],function(){
+  q('SELECT id FROM photos',[],function(rs){var l=[],k;for(k=0;k<rs.rows.length;k++)l.push(rs.rows.item(k).id);ok(o,l);},ko);
+ },ko);
+}
+function baseIDB(ok,ko){
+ try{
+  var r=window.indexedDB.open('ecran-maison',1);
+  r.onupgradeneeded=function(){r.result.createObjectStore('photos',{keyPath:'id'});};
+  r.onerror=function(){ko('IDB');};
+  r.onsuccess=function(){
+   var b=r.result,l=[],c;
+   function tr(m){return b.transaction('photos',m);}
+   var o={
+    put:function(id,d,bien,mal){try{var t=tr('readwrite');t.oncomplete=bien;t.onerror=t.onabort=function(){mal('IDB');};t.objectStore('photos').put({id:id,data:d});}catch(e){mal('IDB');}},
+    get:function(id,bien,mal){try{var q=tr('readonly').objectStore('photos').get(id);q.onsuccess=function(){bien(q.result?q.result.data:null);};q.onerror=mal;}catch(e){mal();}},
+    vide:function(bien){var t=tr('readwrite');t.oncomplete=bien;t.objectStore('photos').clear();}
+   };
+   try{c=tr('readonly').objectStore('photos').openCursor();}catch(e){ko('IDB');return;}
+   c.onsuccess=function(){var k=c.result;if(k){l.push(k.key);k['continue']();}else ok(o,l);};
+   c.onerror=function(){ko('IDB');};
+  };
+ }catch(e){ko('IDB');}
+}
+function pret(o,l){db=o;ids=l;etat();suivante();}
+baseSQL(pret,function(a){baseIDB(pret,function(b){erreurBase(a+', '+b);});});
 function melanger(){
  var a=ids.slice(),i,j,t;
  for(i=a.length-1;i>0;i--){j=Math.floor(Math.random()*(i+1));t=a[i];a[i]=a[j];a[j]=t;}
@@ -134,10 +166,9 @@ function suivante(){
  if(!db||!ids.length)return;
  if(ids.length===1&&actuel===ids[0]){programmer();return;}
  if(!paquet.length)paquet=melanger();
- var id=paquet.pop(),n=++jeton,q=magasin('readonly').get(id);
- q.onerror=programmer;
- q.onsuccess=function(){
-  if(!q.result||n!==jeton){programmer();return;}
+ var id=paquet.pop(),n=++jeton;
+ db.get(id,function(data){
+  if(!data||n!==jeton){programmer();return;}
   var im=new Image();im.onerror=programmer;
   im.onload=function(){
    if(n!==jeton)return;
@@ -148,8 +179,8 @@ function suivante(){
    setTimeout(function(){if(v.className==='photo')v.style.backgroundImage='none';},2500);
    programmer();
   };
-  im.src=q.result.data;
- };
+  im.src=data;
+ },programmer);
 }
 function cadrer(){
  var s=window.innerWidth>=window.innerHeight?'l':'p',a=[$('pa'),$('pb')],i;
@@ -181,11 +212,11 @@ function reduire(f,cb){
   im.onerror=function(){u.revokeObjectURL(s);cb(null);};
   im.onload=function(){
    var out=null;try{
-    var k=Math.min(1,1400/Math.max(im.width,im.height)),w=Math.round(im.width*k),h=Math.round(im.height*k),c=document.createElement('canvas'),x=c.getContext('2d'),t=o>4;
+    var k=Math.min(1,1280/Math.max(im.width,im.height)),w=Math.round(im.width*k),h=Math.round(im.height*k),c=document.createElement('canvas'),x=c.getContext('2d'),t=o>4;
     c.width=t?h:w;c.height=t?w:h;
     if(o===2)x.transform(-1,0,0,1,w,0);if(o===3)x.transform(-1,0,0,-1,w,h);if(o===4)x.transform(1,0,0,-1,0,h);
     if(o===5)x.transform(0,1,1,0,0,0);if(o===6)x.transform(0,1,-1,0,h,0);if(o===7)x.transform(0,-1,-1,0,h,w);if(o===8)x.transform(0,-1,1,0,0,w);
-    x.drawImage(im,0,0,w,h);out=c.toDataURL('image/jpeg',.78);c.width=c.height=1;
+    x.drawImage(im,0,0,w,h);out=c.toDataURL('image/jpeg',.72);c.width=c.height=1;
     if(out.length<200)out=null;
    }catch(e){out=null;}
    u.revokeObjectURL(s);im.onload=im.onerror=null;im.src='';cb(out);};
@@ -196,25 +227,22 @@ $('fichiers').onchange=function(){
  if(!l.length)return;if(!db){erreurBase();return;}
  $('ajout').className='ajout occupe';
  function fin(){champ.value='';$('ajout').className='ajout';paquet=[];
-  etat(ids.length+' photo'+(ids.length>1?'s':'')+' enregistrée'+(ids.length>1?'s':'')+'.'+(rate?' '+rate+' n’ont pas pu être lues.':'')+(plein?' Mémoire disponible pleine.':''));
+  etat(ids.length+' photo'+(ids.length>1?'s':'')+' enregistrée'+(ids.length>1?'s':'')+'.'+(rate?' '+rate+' n’ont pas pu être lues.':'')+(plein?' Enregistrement arrêté, mémoire sans doute pleine ('+plein+').':''));
   if(ok)suivante();}
  function pas(){
   if(i>=l.length||plein){fin();return;}
   etat('Ajout de la photo '+(i+1)+' sur '+l.length);
   reduire(l[i++],function(d){
    if(!d){rate++;setTimeout(pas,50);return;}
-   var id=Date.now()+'-'+i+'-'+Math.floor(Math.random()*1e6),t,vu=false;
-   function non(){if(!vu){vu=true;plein=true;pas();}}
-   try{t=db.transaction('photos','readwrite');t.objectStore('photos').put({id:id,data:d});
-    t.oncomplete=function(){if(!vu){vu=true;ids.push(id);ok++;setTimeout(pas,50);}};t.onerror=t.onabort=non;
-   }catch(e){non();}
+   var id=Date.now()+'-'+i+'-'+Math.floor(Math.random()*1e6),vu=false;
+   function non(e){if(!vu){vu=true;plein=e||'?';pas();}}
+   db.put(id,d,function(){if(!vu){vu=true;ids.push(id);ok++;setTimeout(pas,50);}},non);
   });}
  pas();
 };
 $('vider').onclick=function(){
  if(!db||!ids.length||!window.confirm('Retirer toutes les photos de cet écran ? Vos originaux ne sont pas touchés.'))return;
- var t=db.transaction('photos','readwrite');t.objectStore('photos').clear();
- t.oncomplete=function(){ids=[];paquet=[];actuel=null;jeton++;clearTimeout(minuteur);$('pa').className=$('pb').className='photo';etat();};
+ db.vide(function(){ids=[];paquet=[];actuel=null;jeton++;clearTimeout(minuteur);$('pa').className=$('pb').className='photo';etat();});
 };
 
 /* Réglages */
