@@ -90,7 +90,7 @@ input[type=checkbox]{width:24px;height:24px;vertical-align:middle;margin-right:1
 <div class="ligne"><label><input type="checkbox" id="optnuit">Assombrir l’écran de 22 h à 7 h</label></div>
 <div class="ligne">Date hégirienne<select id="hadj"><option value="-1">Un jour de moins</option><option value="0">Sans décalage</option><option value="1">Un jour de plus</option></select></div>
 <div class="ligne"><button id="fermer">Retour à l’écran</button></div>
-<p style="font-size:15px;opacity:.7">Version 8. Trafic du RER A : ratpstatus.fr, d’après les données ouvertes d’Île-de-France Mobilités. Horaires pour Sartrouville : même calcul que Rahim, Fajr 15°, Isha 18°, Asr standard. Date hégirienne : calendrier Umm al-Qura. Texte du Coran : quran-json (QuranEnc), traduction de M. Hamidullah (Tanzil). Police Amiri (licence OFL).</p>
+<p style="font-size:15px;opacity:.7">Version 9. Trafic du RER A : ratpstatus.fr, d’après les données ouvertes d’Île-de-France Mobilités. Horaires pour Sartrouville : même calcul que Rahim, Fajr 15°, Isha 18°, Asr standard. Date hégirienne : calendrier Umm al-Qura. Texte du Coran : quran-json (QuranEnc), traduction de M. Hamidullah (Tanzil). Police Amiri (licence OFL).</p>
 </div>
 <script>
 (function(){
@@ -224,15 +224,28 @@ function averse(d){
  for(i=0;i<8;i++){x=L[i][1];if(x>=0.4){if(deb===null)deb=i;mx=Math.max(mx,x);}else if(deb!==null&&fin===null)fin=i;}
  if(deb===null)return;
  t=mx>=8?'forte':mx>=3?'modérée':'faible';
- $('alerte').textContent=deb===0?(fin===null?'Pluie '+t+' pendant au moins 2 heures':'Pluie '+t+', arrêt vers '+hq(L[fin][0])):'Pluie '+t+' vers '+hq(L[deb][0])+(fin===null?'':', jusque vers '+hq(L[fin][0]));
+ $('alerte').textContent=deb===0?(fin===null?'Pluie '+t+' pendant au moins 2 heures':'Pluie '+t+', arrêt vers '+hq(L[fin][0])):'Pluie '+t+' vers '+hq(L[deb][0])+(fin===null?', pour un moment':', jusque vers '+hq(L[fin][0]));
  for(i=0;i<8;i++){x=L[i][1];if(x>=0.1)h+='<i class="'+(x>=8?'f':x>=3?'m':'')+'" style="left:'+(i*12.5+0.6)+'%;height:'+Math.round(Math.min(1,Math.sqrt(x/12))*100)+'%"></i>';}
  h='<div class="g">'+h+'</div><div class="h">';
  for(i=0;i<=8;i+=2)h+='<span style="left:'+i*12.5+'%">'+(i?hq(L[0][0]+i*900):'Maint.')+'</span>';
  z.innerHTML=h+'</div>';z.style.display='block';$('temps').className='carte pluie';
 }
 function sansMeteo(){$('averse').style.display='none';$('icone').innerHTML=$('ciel').innerHTML=$('jours').innerHTML=$('heures').innerHTML=$('alerte').innerHTML='';$('maj').textContent='Météo indisponible';}
+/* Quand les quarts d'heure annoncent un temps sec, on n'affiche pas « Pluie » : le ciel devient « Couvert ».
+   Neige et orage sont gardés, par prudence. */
+function mouilleCode(c){return(c>=51&&c<=67)||(c>=80&&c<=82);}
+function sec(q,a,b){var i,n=0;if(!q||!q.precipitation)return false;
+ for(i=0;i<q.time.length;i++)if(q.time[i]>a&&q.time[i]-900<b){if(q.precipitation[i]===null||q.precipitation[i]*4>=0.4)return false;n++;}
+ return n>0&&q.time[0]-900<=Math.max(a,0)&&q.time[q.time.length-1]>=b;}
+function accorder(d){
+ var q=d.minutely_15,n=Date.now()/1000,c=JSON.parse(JSON.stringify(d)),o=c.hourly,i,a;
+ if(mouilleCode(c.current.weather_code)&&sec(q,n,n+1))c.current.weather_code=3;
+ for(i=0;i<o.time.length;i++){a=Math.max(n,o.time[i]);if(o.time[i]+3600>n&&mouilleCode(o.weather_code[i])&&sec(q,a,o.time[i]+3600))o.weather_code[i]=3;}
+ return c;
+}
 function afficher(d){
  if(!d.hourly||Date.now()/1000-d.current.time>43200){sansMeteo();return;}
+ d=accorder(d);
  var now=Date.now()/1000,cu=d.current,q=d.daily,o=d.hourly,dt=new Date(cu.time*1000),i,t=0,k,h='',lo=99,hi=-99,a,b,H=[],mouille=null,sec=null;
  function pluie(c){return c>=51;}
  for(i=0;i<q.time.length;i++)if(q.time[i]<=now)t=i;
@@ -290,7 +303,7 @@ function lireRer(){
 lireRer();setInterval(lireRer,120000);window.addEventListener('resize',function(){ajuster();rer();});
 
 /* Mise à jour automatique : version.json donne le numéro en ligne ; au plus un essai toutes les 30 min par version */
-var VERSION=8;
+var VERSION=9;
 function nouvelle(){
  if(location.protocol.indexOf('http')!==0||$('panneau').style.display==='block')return;
  var q=new XMLHttpRequest();q.open('GET','version.json?'+Date.now(),true);q.timeout=15000;
