@@ -83,7 +83,7 @@ input[type=checkbox]{width:24px;height:24px;vertical-align:middle;margin-right:1
 <div class="ligne"><label><input type="checkbox" id="optnuit">Assombrir l’écran de 22 h à 7 h</label></div>
 <div class="ligne">Date hégirienne<select id="hadj"><option value="-1">Un jour de moins</option><option value="0">Sans décalage</option><option value="1">Un jour de plus</option></select></div>
 <div class="ligne"><button id="fermer">Retour à l’écran</button></div>
-<p style="font-size:15px;opacity:.7">Version 4. Trafic du RER A : ratpstatus.fr, d’après les données ouvertes d’Île-de-France Mobilités. Horaires pour Sartrouville : même calcul que Rahim, Fajr 15°, Isha 18°, Asr standard. Date hégirienne : calendrier Umm al-Qura. Texte du Coran : quran-json (QuranEnc), traduction de M. Hamidullah (Tanzil). Police Amiri (licence OFL).</p>
+<p style="font-size:15px;opacity:.7">Version 5. Trafic du RER A : ratpstatus.fr, d’après les données ouvertes d’Île-de-France Mobilités. Horaires pour Sartrouville : même calcul que Rahim, Fajr 15°, Isha 18°, Asr standard. Date hégirienne : calendrier Umm al-Qura. Texte du Coran : quran-json (QuranEnc), traduction de M. Hamidullah (Tanzil). Police Amiri (licence OFL).</p>
 </div>
 <script>
 (function(){
@@ -249,7 +249,8 @@ function rer(){
  $('rer').className='carte '+e[1];$('retat').textContent=e[0];
  m=d.messages||[];
  if(!m.length)x.appendChild(p(d.etat==='ok'?(d.ailleurs?'Un incident sur la ligne, sans effet signalé à Sartrouville.':'Aucun incident signalé au départ de Sartrouville.'):d.etat==='fini'?'Les trains ne circulent pas à cette heure.':'Détails non communiqués.'));
- for(i=0;i<m.length;i++)x.appendChild(p((m[i].sens==='retour'?'Depuis Paris : ':'')+m[i].texte));
+ at=d.infos||[];for(i=0;i<at.length;i++)x.appendChild(p(at[i]));
+ for(i=m.length-1;i>=0;i--)x.insertBefore(p((m[i].sens==='retour'?'Depuis Paris : ':'')+m[i].texte),x.firstChild);
  function trop(){return window.innerWidth>=600&&x.offsetTop+x.offsetHeight>$('rer').clientHeight-32;}
  while(trop()&&x.lastChild){i=x.lastChild;m=i.textContent.replace(/…$/,'').split(' ');m.pop();
   if(m.length<4&&x.childNodes.length>1)x.removeChild(i);else if(m.length<2)break;else (i.firstChild.nodeType===1?i.firstChild:i).textContent=m.join(' ')+'…';}
