@@ -110,7 +110,7 @@ input[type=checkbox]{width:24px;height:24px;vertical-align:middle;margin-right:1
 <div class="ligne"><label><input type="checkbox" id="optnuit">Assombrir l’écran de 22 h à 7 h</label></div>
 <div class="ligne">Date hégirienne<select id="hadj"><option value="-1">Un jour de moins</option><option value="0">Sans décalage</option><option value="1">Un jour de plus</option></select></div>
 <div class="ligne"><button id="fermer">Retour à l’écran</button></div>
-<p style="font-size:15px;opacity:.7">Version 10. Trafic du RER A : ratpstatus.fr, d’après les données ouvertes d’Île-de-France Mobilités. Horaires pour Sartrouville : même calcul que Rahim, Fajr 15°, Isha 18°, Asr standard. Date hégirienne : calendrier Umm al-Qura. Texte du Coran : quran-json (QuranEnc), traduction de M. Hamidullah (Tanzil). Police Amiri (licence OFL).</p>
+<p style="font-size:15px;opacity:.7">Version 11. Trafic du RER A : ratpstatus.fr, d’après les données ouvertes d’Île-de-France Mobilités. Horaires pour Sartrouville : même calcul que Rahim, Fajr 15°, Isha 18°, Asr standard. Date hégirienne : calendrier Umm al-Qura. Texte du Coran : quran-json (QuranEnc), traduction de M. Hamidullah (Tanzil). Police Amiri (licence OFL).</p>
 </div>
 <script>
 (function(){
@@ -298,7 +298,7 @@ function meteo(){
 var m0=lire('meteo',null);if(m0)afficher(m0);meteo();setInterval(meteo,900000);
 
 /* Trafic du RER A, lu par le petit service de Rahim. Sans donnée récente, on n'annonce jamais « normal ». */
-var RURL='https://rahim-adhan.imad-mechri.workers.dev/rera',RE={ok:['Trafic normal','r-ok'],gene:['Trafic perturbé','r-gene'],stop:['Trafic interrompu','r-stop'],travaux:['Travaux','r-gene'],fini:['Hors service','']},rdat=null;
+var RURL='https://rahim-adhan.imad-mechri.workers.dev/rera',RE={ok:['Trafic normal','r-ok'],gene:['Trafic perturbé','r-gene'],stop:['Trafic interrompu','r-stop'],travaux:['Travaux','r-gene'],fini:['Hors service','']},rdat=lire('rer',null),rerRate=null;
 function p(t,b){var e=document.createElement('p');if(b){var g=document.createElement('b');g.textContent=t;e.appendChild(g);}else e.textContent=t;return e;}
 function rer(){
  var d=rdat,x=$('rtexte'),e=d&&RE[d.etat],age=d?Date.now()/6e4-d.maj/60:999,i,m,at;
@@ -317,13 +317,15 @@ function rer(){
 }
 function lireRer(){
  var q=new XMLHttpRequest();q.open('GET',RURL,true);q.timeout=15000;
- q.onload=function(){try{if(q.status===200){var d=JSON.parse(q.responseText);if(d.etat&&d.maj)rdat=d;}}catch(e){}rer();};
- q.onerror=q.ontimeout=rer;q.send();
+ var bon=false;clearTimeout(rerRate);
+ function suite(){rer();if(!bon)rerRate=setTimeout(lireRer,30000);}
+ q.onload=function(){try{if(q.status===200){var d=JSON.parse(q.responseText);if(d.etat&&d.maj){rdat=d;ecrire('rer',d);bon=true;}}}catch(e){}suite();};
+ q.onerror=q.ontimeout=suite;q.send();
 }
-lireRer();setInterval(lireRer,120000);window.addEventListener('resize',function(){ajuster();rer();});
+rer();lireRer();setInterval(lireRer,120000);window.addEventListener('resize',function(){ajuster();rer();});
 
 /* Mise à jour automatique : version.json donne le numéro en ligne ; au plus un essai toutes les 30 min par version */
-var VERSION=10;
+var VERSION=11;
 function nouvelle(){
  if(location.protocol.indexOf('http')!==0||$('panneau').style.display==='block')return;
  var q=new XMLHttpRequest();q.open('GET','version.json?'+Date.now(),true);q.timeout=15000;
