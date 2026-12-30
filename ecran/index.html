@@ -83,7 +83,7 @@ input[type=checkbox]{width:24px;height:24px;vertical-align:middle;margin-right:1
 <div class="ligne"><label><input type="checkbox" id="optnuit">Assombrir l’écran de 22 h à 7 h</label></div>
 <div class="ligne">Date hégirienne<select id="hadj"><option value="-1">Un jour de moins</option><option value="0">Sans décalage</option><option value="1">Un jour de plus</option></select></div>
 <div class="ligne"><button id="fermer">Retour à l’écran</button></div>
-<p style="font-size:15px;opacity:.7">Version 6. Trafic du RER A : ratpstatus.fr, d’après les données ouvertes d’Île-de-France Mobilités. Horaires pour Sartrouville : même calcul que Rahim, Fajr 15°, Isha 18°, Asr standard. Date hégirienne : calendrier Umm al-Qura. Texte du Coran : quran-json (QuranEnc), traduction de M. Hamidullah (Tanzil). Police Amiri (licence OFL).</p>
+<p style="font-size:15px;opacity:.7">Version 7. Trafic du RER A : ratpstatus.fr, d’après les données ouvertes d’Île-de-France Mobilités. Horaires pour Sartrouville : même calcul que Rahim, Fajr 15°, Isha 18°, Asr standard. Date hégirienne : calendrier Umm al-Qura. Texte du Coran : quran-json (QuranEnc), traduction de M. Hamidullah (Tanzil). Police Amiri (licence OFL).</p>
 </div>
 <script>
 (function(){
@@ -263,6 +263,23 @@ function lireRer(){
  q.onerror=q.ontimeout=rer;q.send();
 }
 lireRer();setInterval(lireRer,120000);window.addEventListener('resize',function(){ajuster();rer();});
+
+/* Mise à jour automatique : version.json donne le numéro en ligne ; au plus un essai toutes les 30 min par version */
+var VERSION=7;
+function nouvelle(){
+ if(location.protocol.indexOf('http')!==0||$('panneau').style.display==='block')return;
+ var q=new XMLHttpRequest();q.open('GET','version.json?'+Date.now(),true);q.timeout=15000;
+ q.onload=function(){
+  var n=0,e;try{if(q.status===200)n=+JSON.parse(q.responseText).v||0;}catch(x){}
+  if(n<=VERSION||$('panneau').style.display==='block')return;
+  e=lire('essai',null);if(e&&e.v===n&&Date.now()-e.t<18e5)return;
+  ecrire('essai',{v:n,t:Date.now()});e=lire('essai',null);
+  if(!e||e.v!==n)return;
+  location.replace(location.pathname+'?v='+n+'-'+Date.now());
+ };
+ q.send();
+}
+setTimeout(nouvelle,20000);setInterval(nouvelle,600000);
 
 /* Réglages */
 $('hadj').value=String(hadj);$('hadj').onchange=function(){hadj=+this.value;ecrire('hadj',hadj);horloge();};
