@@ -1,5 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; connect-src 'self' https://api.open-meteo.com https://rahim-adhan.imad-mechri.workers.dev">
+<meta name="referrer" content="no-referrer">
 <title>Écran maison</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -77,6 +79,24 @@ input[type=checkbox]{width:24px;height:24px;vertical-align:middle;margin-right:1
 #salut,#temps,#prieres,#rer,#verset{top:auto;left:auto;right:auto;bottom:auto;width:auto;height:auto}
 #salut{height:58px;font-size:18px;padding-left:14px}#ouvrir{font-size:14px;padding:0 10px}#prieres{padding-bottom:12px}.jour{margin:4px 0}#rer{padding-bottom:52px}#rretour{bottom:28px}#vbloc{position:static;-webkit-transform:none;transform:none;padding:12px}
 #icone svg{width:80px;height:80px}#heure{font-size:62px}#soleil{font-size:13px}#cinq b{font-size:19px}}
+/* Heure et prières agrandies */
+@media (min-width:600px){
+#heure{font-size:120px;line-height:1;letter-spacing:-4px;margin:2px 0 4px}#date{font-size:21px}#hij{font-size:18px}
+.pluie #heure{font-size:104px}
+#prieres{height:216px;padding:16px 10px 0}
+#proch{font-size:30px;line-height:1.2;margin:0 8px 12px}
+#cinq div{font-size:19px;padding:10px 0 9px}#cinq b{font-size:30px;line-height:1.25;letter-spacing:-.5px}#cinq .cur b{letter-spacing:-1px}
+#soleil{font-size:17px;margin-top:10px}
+#rer{top:244px;height:204px;padding-top:12px}#rtexte{margin-top:7px;font-size:16px}
+#verset{top:462px}}
+@media (orientation:portrait) and (min-width:600px){
+#heure{font-size:92px;letter-spacing:-3px}.pluie #heure{font-size:84px}#icone svg,.pluie #icone svg{width:72px;height:72px}#date{font-size:19px}
+#prieres{height:180px;padding:14px 6px 0}#proch{font-size:23px}#cinq div{font-size:15px}#cinq b{font-size:23px}#soleil{font-size:13px}
+#rer{top:208px;height:478px}#verset{top:700px}}
+@media (orientation:landscape) and (max-height:700px) and (min-width:600px){
+#heure{font-size:92px}.pluie #heure{font-size:76px}#prieres{height:180px;padding-top:12px}#proch{font-size:26px;margin-bottom:8px}#cinq div{padding:7px 0}#cinq b{font-size:28px}#soleil{font-size:15px;margin-top:7px}
+#rer{top:208px;height:184px}#rtexte{font-size:15px}#verset{top:406px}}
+@media (max-width:599px){#heure{font-size:78px}#cinq b{font-size:22px}#proch{font-size:23px}}
 </style></head><body>
 <div id="fond"></div>
 <div class="carte" id="salut"><span id="bonjour"></span><button id="ouvrir">Réglages</button></div>
@@ -90,7 +110,7 @@ input[type=checkbox]{width:24px;height:24px;vertical-align:middle;margin-right:1
 <div class="ligne"><label><input type="checkbox" id="optnuit">Assombrir l’écran de 22 h à 7 h</label></div>
 <div class="ligne">Date hégirienne<select id="hadj"><option value="-1">Un jour de moins</option><option value="0">Sans décalage</option><option value="1">Un jour de plus</option></select></div>
 <div class="ligne"><button id="fermer">Retour à l’écran</button></div>
-<p style="font-size:15px;opacity:.7">Version 9. Trafic du RER A : ratpstatus.fr, d’après les données ouvertes d’Île-de-France Mobilités. Horaires pour Sartrouville : même calcul que Rahim, Fajr 15°, Isha 18°, Asr standard. Date hégirienne : calendrier Umm al-Qura. Texte du Coran : quran-json (QuranEnc), traduction de M. Hamidullah (Tanzil). Police Amiri (licence OFL).</p>
+<p style="font-size:15px;opacity:.7">Version 10. Trafic du RER A : ratpstatus.fr, d’après les données ouvertes d’Île-de-France Mobilités. Horaires pour Sartrouville : même calcul que Rahim, Fajr 15°, Isha 18°, Asr standard. Date hégirienne : calendrier Umm al-Qura. Texte du Coran : quran-json (QuranEnc), traduction de M. Hamidullah (Tanzil). Police Amiri (licence OFL).</p>
 </div>
 <script>
 (function(){
@@ -303,7 +323,7 @@ function lireRer(){
 lireRer();setInterval(lireRer,120000);window.addEventListener('resize',function(){ajuster();rer();});
 
 /* Mise à jour automatique : version.json donne le numéro en ligne ; au plus un essai toutes les 30 min par version */
-var VERSION=9;
+var VERSION=10;
 function nouvelle(){
  if(location.protocol.indexOf('http')!==0||$('panneau').style.display==='block')return;
  var q=new XMLHttpRequest();q.open('GET','version.json?'+Date.now(),true);q.timeout=15000;
