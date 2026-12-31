@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; connect-src 'self' https://api.open-meteo.com https://rahim-adhan.imad-mechri.workers.dev">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; media-src 'self'; connect-src 'self' https://api.open-meteo.com https://rahim-adhan.imad-mechri.workers.dev">
 <meta name="referrer" content="no-referrer">
 <title>Écran maison</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -107,6 +107,8 @@ input[type=checkbox]{width:24px;height:24px;vertical-align:middle;margin-right:1
 #proch b:last-child{padding-top:24px}#rer{top:254px;height:432px}#verset{top:700px}}
 @media (orientation:landscape) and (max-height:700px) and (min-width:600px){#prieres{height:226px}#proch{margin-bottom:6px}#pheure{font-size:88px}#proch b{font-size:32px;padding-top:6px}#pdans{font-size:22px}
 #proch b:last-child{padding-top:24px}#rer{top:254px;height:174px}#verset{top:442px}}
+.ligne .p{display:inline-block;width:110px}#panneau h2{font-size:22px;font-weight:500;margin:30px 0 -6px}.ligne button{margin-left:10px}#sonetat{color:#f2c26b}
+#soleil.son{opacity:1;font-weight:600;color:#171310;background:#f2c26b;border-radius:12px;margin:4px 8px 0;padding:5px 0}
 </style></head><body>
 <div id="fond"></div>
 <div class="carte" id="salut"><span id="bonjour"></span><button id="ouvrir">Réglages</button></div>
@@ -119,8 +121,9 @@ input[type=checkbox]{width:24px;height:24px;vertical-align:middle;margin-right:1
 <div id="panneau"><h1>Réglages</h1>
 <div class="ligne"><label><input type="checkbox" id="optnuit">Assombrir l’écran de 22 h à 7 h</label></div>
 <div class="ligne">Date hégirienne<select id="hadj"><option value="-1">Un jour de moins</option><option value="0">Sans décalage</option><option value="1">Un jour de plus</option></select></div>
+<h2>Appel à la prière</h2><div id="choix"></div><p id="sonetat"></p>
 <div class="ligne"><button id="fermer">Retour à l’écran</button></div>
-<p style="font-size:15px;opacity:.7">Version 13. Trafic du RER A : ratpstatus.fr, d’après les données ouvertes d’Île-de-France Mobilités. Horaires pour Sartrouville : même calcul que Rahim, Fajr 15°, Isha 18°, Asr standard. Date hégirienne : calendrier Umm al-Qura. Texte et phonétique du Coran : quran-json (QuranEnc), traduction de M. Hamidullah (Tanzil). Police Amiri (licence OFL).</p>
+<p style="font-size:15px;opacity:.7">Version 14. Trafic du RER A : ratpstatus.fr, d’après les données ouvertes d’Île-de-France Mobilités. Horaires pour Sartrouville : même calcul que Rahim, Fajr 15°, Isha 18°, Asr standard. Date hégirienne : calendrier Umm al-Qura. Texte et phonétique du Coran : quran-json (QuranEnc), traduction de M. Hamidullah (Tanzil). Police Amiri (licence OFL). Adhan : Mishary al-Afasy, et Malek Chebae pour Fajr (recueil Athan-MP3), mêmes enregistrements que Rahim.</p>
 </div>
 <script>
 (function(){
@@ -159,7 +162,8 @@ function prieres(d){
  $('proch').innerHTML='<span id="pheure">'+hm(at)+'</span><b>'+PR[n<0?0:n]+'</b>'+(n<0?'<span id="pdans">demain</span>':'');
  for(i=0;i<5;i++)h+='<div'+(i===n?' class="cur"':'')+'>'+PR[i]+'<b>'+hm(t.cinq[i])+'</b></div>';
  $('cinq').innerHTML=h;
- $('soleil').textContent='Début du jeûne '+hm(t.jeune)+' · Lever du soleil '+hm(t.lever);
+ soleil='Début du jeûne '+hm(t.jeune)+' · Lever du soleil '+hm(t.lever);etatSon();
+du=-1;for(i=0;i<5;i++)if(Math.floor(d/6e4)===t.cinq[i]/6e4)du=i;
 }
 
 /* Date hégirienne : débuts de mois du calendrier Umm al-Qura, jusqu'en 2040 */
@@ -186,12 +190,46 @@ function ajuster(){
  b.style.visibility=!tel&&b.offsetHeight>z.clientHeight?'hidden':'visible';
 }
 
+/* Appel à la prière. Safari exige un toucher avant tout son : le premier toucher joue un bip et débloque ce lecteur,
+   qui sert ensuite pour tous les appels. */
+var son=new Audio(),actif=false,joue='',fait='',garde=null,soleil='',du=-1,errSon=false,CH=lire('appels',['adhan','adhan','adhan','adhan','adhan']);
+son.preload='auto';
+function veut(){for(var i=0;i<5;i++)if(CH[i]!=='rien')return true;return false;}
+function etatSon(){
+ var a=joue==='adhan',x=a||(veut()&&!actif);
+ $('soleil').className=x?'son':'';
+ $('soleil').textContent=a?'Adhan en cours · toucher pour arrêter':x?(errSon?'Son bloqué · toucher pour réessayer':'Son coupé · toucher pour activer l’adhan'):soleil;
+ $('sonetat').textContent=errSon?'Le son n’a pas pu être lu. Vérifiez le Wi-Fi, puis réessayez.':actif?'Son activé.':'Son coupé : touchez « Écouter » ou l’écran pour l’activer.';
+ for(var i=0;i<5;i++){var b=$('ec'+i);if(b)b.textContent=joue&&b.getAttribute('data-j')?'Arrêter':'Écouter';}
+}
+function rate(){clearTimeout(garde);if(!joue)return;joue='';actif=false;errSon=true;etatSon();}
+function lancer(type,i){
+ var q;clearTimeout(garde);joue=type;son.src='sons/'+(type==='adhan'?(i===0?'adhan-fajr':'adhan-afasy'):'bip')+'.m4a';
+ garde=setTimeout(rate,30000);
+ try{q=son.play();if(q&&q['catch'])q['catch'](function(e){if(e&&e.name!=='AbortError')rate();});}catch(e){rate();}
+ etatSon();
+}
+function arreter(){clearTimeout(garde);joue='';try{son.pause();}catch(e){}etatSon();}
+son.addEventListener('playing',function(){clearTimeout(garde);actif=true;errSon=false;etatSon();});
+son.addEventListener('ended',function(){joue='';etatSon();});
+son.addEventListener('pause',function(){if(!son.ended&&joue&&son.currentTime>0){joue='';etatSon();}});
+son.addEventListener('error',rate);
+function appel(i,d){
+ var k=d.getDate()+'.'+i;if(fait===k||CH[i]==='rien'||!actif||joue)return;
+ fait=k;lancer(CH[i],i);
+}
+function toucher(){
+ if($('panneau').style.display==='block')return;
+ if(joue==='adhan')arreter();else if(!joue&&!actif&&veut())lancer('bip');
+}
+document.addEventListener('touchend',toucher,false);document.addEventListener('click',toucher,false);
+
 /* Horloge */
 var vu='';
 function horloge(){
  var d=new Date(),h=d.getHours(),c=d.getDate()+'.'+h+'.'+d.getMinutes()+'.'+hadj;
  $('nuit').style.opacity=(optnuit&&(h>=22||h<7))?'.65':'0';
- if(c===vu)return;
+ if(c===vu){if(du>=0)appel(du,d);return;}
  var o=vu.split('.'),change=o[0]!==String(d.getDate())||o[1]!==String(h);vu=c;
  $('heure').textContent=dd(h)+':'+dd(d.getMinutes());
  $('date').textContent=J[d.getDay()]+' '+(d.getDate()===1?'1er':d.getDate())+' '+M[d.getMonth()];
@@ -334,13 +372,13 @@ function lireRer(){
 rer();lireRer();setInterval(lireRer,120000);window.addEventListener('resize',function(){ajuster();rer();});
 
 /* Mise à jour automatique : version.json donne le numéro en ligne ; au plus un essai toutes les 30 min par version */
-var VERSION=13;
+var VERSION=14;
 function nouvelle(){
- if(location.protocol.indexOf('http')!==0||$('panneau').style.display==='block')return;
+ if(location.protocol.indexOf('http')!==0||joue||$('panneau').style.display==='block')return;
  var q=new XMLHttpRequest();q.open('GET','version.json?'+Date.now(),true);q.timeout=15000;
  q.onload=function(){
   var n=0,e;try{if(q.status===200)n=+JSON.parse(q.responseText).v||0;}catch(x){}
-  if(n<=VERSION||$('panneau').style.display==='block')return;
+  if(n<=VERSION||joue||$('panneau').style.display==='block')return;
   e=lire('essai',null);if(e&&e.v===n&&Date.now()-e.t<18e5)return;
   ecrire('essai',{v:n,t:Date.now()});e=lire('essai',null);
   if(!e||e.v!==n)return;
@@ -353,6 +391,21 @@ setTimeout(nouvelle,20000);setInterval(nouvelle,600000);
 /* Réglages */
 $('hadj').value=String(hadj);$('hadj').onchange=function(){hadj=+this.value;ecrire('hadj',hadj);horloge();};
 $('optnuit').checked=optnuit;$('optnuit').onchange=function(){optnuit=this.checked;ecrire('nuit',optnuit);horloge();};
+(function(){
+ var h='',i,O=[['adhan','Adhan'],['bip','Bip'],['rien','Silence']],j;
+ for(i=0;i<5;i++){h+='<div class="ligne"><span class="p">'+PR[i]+'</span><select id="ch'+i+'">';
+  for(j=0;j<3;j++)h+='<option value="'+O[j][0]+'">'+O[j][1]+'</option>';
+  h+='</select><button id="ec'+i+'">Écouter</button></div>';}
+ $('choix').innerHTML=h;
+ function lier(i){
+  var c=$('ch'+i),b=$('ec'+i);c.value=CH[i];
+  c.onchange=function(){CH[i]=c.value;ecrire('appels',CH);etatSon();};
+  b.onclick=function(){var k,a=joue&&b.getAttribute('data-j');for(k=0;k<5;k++)$('ec'+k).removeAttribute('data-j');
+   if(a){arreter();return;}
+   b.setAttribute('data-j','1');lancer(CH[i]==='bip'?'bip':'adhan',i);};
+ }
+ for(i=0;i<5;i++)lier(i);etatSon();
+})();
 $('ouvrir').onclick=function(){$('panneau').style.display='block';};
 $('fermer').onclick=function(){$('panneau').style.display='none';};
 })();
