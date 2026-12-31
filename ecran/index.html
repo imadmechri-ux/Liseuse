@@ -98,6 +98,15 @@ input[type=checkbox]{width:24px;height:24px;vertical-align:middle;margin-right:1
 #heure{font-size:92px}.pluie #heure{font-size:76px}#prieres{height:180px;padding-top:12px}#proch{font-size:26px;margin-bottom:8px}#cinq div{padding:7px 0}#cinq b{font-size:28px}#soleil{font-size:15px;margin-top:7px}
 #rer{top:208px;height:184px}#rtexte{font-size:15px}#verset{top:406px}}
 @media (max-width:599px){#heure{font-size:78px}#cinq b{font-size:22px}#proch{font-size:23px}}
+/* Heure de la prochaine prière en très grand */
+#proch{overflow:hidden}#proch b,#pdans{display:block}#pheure{float:right;color:#f2c26b;font-weight:600;letter-spacing:-2px;line-height:1;font-size:64px}
+#proch b{font-size:26px;line-height:1.2}#pdans{font-size:19px;line-height:1.3}
+@media (min-width:600px){#prieres{height:272px}#proch{margin:0 10px 10px}#pheure{font-size:104px;letter-spacing:-4px}#proch b{font-size:36px;padding-top:10px}#pdans{font-size:25px}
+#proch b:last-child{padding-top:28px}#rer{top:300px;height:196px}#verset{top:510px}}
+@media (orientation:portrait) and (min-width:600px){#prieres{height:226px}#pheure{font-size:82px;letter-spacing:-3px}#proch b{font-size:27px;padding-top:8px}#pdans{font-size:20px}
+#proch b:last-child{padding-top:24px}#rer{top:254px;height:432px}#verset{top:700px}}
+@media (orientation:landscape) and (max-height:700px) and (min-width:600px){#prieres{height:226px}#proch{margin-bottom:6px}#pheure{font-size:88px}#proch b{font-size:32px;padding-top:6px}#pdans{font-size:22px}
+#proch b:last-child{padding-top:24px}#rer{top:254px;height:174px}#verset{top:442px}}
 </style></head><body>
 <div id="fond"></div>
 <div class="carte" id="salut"><span id="bonjour"></span><button id="ouvrir">Réglages</button></div>
@@ -111,7 +120,7 @@ input[type=checkbox]{width:24px;height:24px;vertical-align:middle;margin-right:1
 <div class="ligne"><label><input type="checkbox" id="optnuit">Assombrir l’écran de 22 h à 7 h</label></div>
 <div class="ligne">Date hégirienne<select id="hadj"><option value="-1">Un jour de moins</option><option value="0">Sans décalage</option><option value="1">Un jour de plus</option></select></div>
 <div class="ligne"><button id="fermer">Retour à l’écran</button></div>
-<p style="font-size:15px;opacity:.7">Version 12. Trafic du RER A : ratpstatus.fr, d’après les données ouvertes d’Île-de-France Mobilités. Horaires pour Sartrouville : même calcul que Rahim, Fajr 15°, Isha 18°, Asr standard. Date hégirienne : calendrier Umm al-Qura. Texte et phonétique du Coran : quran-json (QuranEnc), traduction de M. Hamidullah (Tanzil). Police Amiri (licence OFL).</p>
+<p style="font-size:15px;opacity:.7">Version 13. Trafic du RER A : ratpstatus.fr, d’après les données ouvertes d’Île-de-France Mobilités. Horaires pour Sartrouville : même calcul que Rahim, Fajr 15°, Isha 18°, Asr standard. Date hégirienne : calendrier Umm al-Qura. Texte et phonétique du Coran : quran-json (QuranEnc), traduction de M. Hamidullah (Tanzil). Police Amiri (licence OFL).</p>
 </div>
 <script>
 (function(){
@@ -144,11 +153,10 @@ function horaires(date){
 }
 function hm(d){return dd(d.getHours())+':'+dd(d.getMinutes());}
 function prieres(d){
- var t=horaires(d),i,n=-1,at,h='',ms,a,b;
+ var t=horaires(d),i,n=-1,at,h='';
  for(i=0;i<5&&n<0;i++)if(t.cinq[i]>d)n=i;
  at=n<0?horaires(new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)).cinq[0]:t.cinq[n];
- ms=Math.ceil((at-d)/6e4);a=Math.floor(ms/60);b=ms%60;
- $('proch').innerHTML='<b>'+PR[n<0?0:n]+'</b> '+(n<0?'demain ':'')+'à '+hm(at)+', dans '+(a?a+' h '+dd(b):b+' min');
+ $('proch').innerHTML='<span id="pheure">'+hm(at)+'</span><b>'+PR[n<0?0:n]+'</b>'+(n<0?'<span id="pdans">demain</span>':'');
  for(i=0;i<5;i++)h+='<div'+(i===n?' class="cur"':'')+'>'+PR[i]+'<b>'+hm(t.cinq[i])+'</b></div>';
  $('cinq').innerHTML=h;
  $('soleil').textContent='Début du jeûne '+hm(t.jeune)+' · Lever du soleil '+hm(t.lever);
@@ -278,7 +286,7 @@ function afficher(d){
   h+='<div class="jour"><span class="j">'+J[new Date((q.time[i]+43200)*1000).getDay()].slice(0,3)+'.</span>'+icone(q.weather_code[i],1)+'<span class="t">'+Math.round(a)+'°</span><span class="b"><i style="left:'+((a-lo)/k*92).toFixed(1)+'%;right:'+((hi-b)/k*92).toFixed(1)+'%;background:linear-gradient(to right,'+teinte(a)+','+teinte(b)+')"></i></span><span class="t">'+Math.round(b)+'°</span></div>';}
  $('jours').innerHTML=h;h='';
  for(i=0;i<o.time.length;i++)if(o.time[i]>now-3600&&H.length<13)H.push(i);
- for(i=0;i<5&&i<H.length;i++){k=H[i];h+='<div>'+(i?new Date(o.time[k]*1000).getHours()+' h':'Maint.')+icone(o.weather_code[k],o.is_day[k])+Math.round(o.temperature_2m[k])+'°</div>';}
+ for(i=0;i<5&&i<H.length;i++){k=H[i];h+='<div>'+(i?new Date(o.time[k]*1000).getHours()+' h':'Maint.')+icone(i?o.weather_code[k]:cu.weather_code,i?o.is_day[k]:cu.is_day)+Math.round(i?o.temperature_2m[k]:cu.temperature_2m)+'°</div>';}
  $('heures').innerHTML=h;
  /* Annonce de la pluie dans les 12 prochaines heures, puis détail des 2 prochaines heures */
  for(i=1;i<H.length;i++){k=H[i];a=pluie(o.weather_code[k])&&o.precipitation_probability[k]>=40;
@@ -326,7 +334,7 @@ function lireRer(){
 rer();lireRer();setInterval(lireRer,120000);window.addEventListener('resize',function(){ajuster();rer();});
 
 /* Mise à jour automatique : version.json donne le numéro en ligne ; au plus un essai toutes les 30 min par version */
-var VERSION=12;
+var VERSION=13;
 function nouvelle(){
  if(location.protocol.indexOf('http')!==0||$('panneau').style.display==='block')return;
  var q=new XMLHttpRequest();q.open('GET','version.json?'+Date.now(),true);q.timeout=15000;
